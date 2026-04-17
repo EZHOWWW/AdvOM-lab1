@@ -1,0 +1,12 @@
+[package]
+name = "advom-lab1"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path= "src/lib.rs"
+
+[dependencies]
+clap = "4.6.1"
+rand = "0.10.1"
+serde = "1.0.228"
