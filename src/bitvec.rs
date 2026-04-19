@@ -1,7 +1,7 @@
 use std::{u64, vec::Vec};
 
 use crate::counter::{bump_index_read, bump_vec_write};
-use rand::Rng;
+use rand::{Rng, RngExt};
 
 #[derive(Clone, Debug)]
 pub struct BitVec {
@@ -26,6 +26,31 @@ impl BitVec {
         }
         Self { bits, n }
     }
+
+    pub fn from_ints<T: PartialEq + Default + Copy>(ints: &[T]) -> Self {
+        let zero = T::default();
+        let n = ints.len();
+        let chunks = chunks_for(n);
+        let mut bits = vec![0u64; chunks];
+        for (i, &v) in ints.iter().enumerate() {
+            if v != zero {
+                bits[i >> 6] |= 1u64 << (i & 63);
+            }
+        }
+        Self { bits, n }
+    }
+    pub fn from_bools(bools: &[bool]) -> Self {
+        let n = bools.len();
+        let chunks = chunks_for(n);
+        let mut bits = vec![0u64; chunks];
+        for (i, &b) in bools.iter().enumerate() {
+            if b {
+                bits[i >> 6] |= 1u64 << (i & 63);
+            }
+        }
+        Self { bits, n }
+    }
+
     pub fn len(&self) -> usize {
         self.n
     }
@@ -101,10 +126,9 @@ impl BitVec {
 
         Some(())
     }
-    /// Генерирует случайный BitVec длины n.
     pub fn random(n: usize, rng: &mut impl Rng) -> Self {
         let chunks = chunks_for(n);
-        let mut bits: Vec<u64> = (0..chunks).map(|_| rng.random::<u64>()).collect();
+        let mut bits: Vec<u64> = (0..chunks).map(|_| rng.random()).collect();
         let rem = n & 63;
         if rem != 0 {
             if let Some(last) = bits.last_mut() {
