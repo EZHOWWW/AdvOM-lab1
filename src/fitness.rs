@@ -5,6 +5,7 @@ use rand::Rng;
 use crate::bitvec::BitVec;
 use crate::tracked::TFloat;
 
+#[derive(Debug, Clone)]
 pub struct Fitness {
     targets: Vec<BitVec>,
     n: usize,

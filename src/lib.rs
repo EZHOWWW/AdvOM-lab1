@@ -1,7 +1,11 @@
 pub mod allocator;
 pub mod bitvec;
+pub mod config;
 pub mod counter;
-pub mod fitness;
 pub mod crossover;
+pub mod fitness;
+pub mod ga;
+pub mod logger;
 pub mod mutation;
+pub mod population;
 pub mod tracked;
