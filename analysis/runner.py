@@ -37,16 +37,12 @@ def _ensure_binary() -> None:
 
 
 def _build_argv(kwargs: dict) -> list[str]:
-    argv = [str(BINARY)]
+    argv = [str(BINARY), "--stats-json"]
     bool_flags = {"quiet", "stats_json"}
     for k, v in kwargs.items():
-        flag = "--" + k.replace("_", "-")
         if k in bool_flags:
-            if v:
-                argv.append(flag)
-        else:
-            argv.extend([flag, str(v)])
-    argv.append("--stats-json")
+            continue
+        argv.extend(["--" + k.replace("_", "-"), str(v)])
     return argv
 
 

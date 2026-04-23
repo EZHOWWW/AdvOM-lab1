@@ -3,12 +3,7 @@ use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
-/// Пер-эпоховый лог в JSONL: одна строка = одна эпоха.
-/// Формат: `{"epoch":N,"f":[f0,f1,...]}`.
-///
-/// Почему не serde_json: запись идёт на каждом шаге, fitness — `f64`, и
-/// `write!("{}", f)` через BufWriter ощутимо быстрее, чем `to_string` + парсинг
-/// `Value`. Формат такой простой, что ручная сериализация безопасна.
+/// JSONL-лог по эпохам: `{"epoch":N,"f":[f0,f1,...]}`.
 pub struct JsonlLogger {
     w: BufWriter<File>,
 }

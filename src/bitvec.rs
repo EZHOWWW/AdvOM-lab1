@@ -10,20 +10,21 @@ pub struct BitVec {
 }
 impl BitVec {
     pub fn zeros(n: usize) -> Self {
-        Self {
-            bits: vec![0u64; chunks_for(n)],
-            n,
-        }
+        let chunks = chunks_for(n);
+        let bits = vec![0u64; chunks];
+        bump_vec_write(chunks as u64);
+        Self { bits, n }
     }
     pub fn ones(n: usize) -> Self {
-        let mut bits = vec![u64::MAX; chunks_for(n)];
-        // Баг #4: обнуляем неиспользуемые биты последнего чанка.
+        let chunks = chunks_for(n);
+        let mut bits = vec![u64::MAX; chunks];
         let rem = n & 63;
         if rem != 0 {
             if let Some(last) = bits.last_mut() {
                 *last = (1u64 << rem) - 1;
             }
         }
+        bump_vec_write(chunks as u64);
         Self { bits, n }
     }
 
@@ -71,6 +72,7 @@ impl BitVec {
         if i >= self.n {
             return None;
         }
+        bump_index_read(1);
         let word = self.bits.get_mut(i >> 6)?;
         let mask = 1u64 << (i & 63);
         if v {
@@ -87,6 +89,7 @@ impl BitVec {
         if i >= self.n {
             return None;
         }
+        bump_index_read(1);
         bump_vec_write(1);
         let word = self.bits.get_mut(i >> 6)?;
         let mask = 1u64 << (i & 63);
@@ -105,6 +108,7 @@ impl BitVec {
 
         let target_words = self.bits.get_mut(first..=last)?;
 
+        bump_index_read(1);
         bump_vec_write(1);
 
         if first == last {
@@ -117,10 +121,12 @@ impl BitVec {
             let mid_len = target_words.len() - 1;
             for word in target_words[1..mid_len].iter_mut() {
                 *word ^= u64::MAX;
+                bump_index_read(1);
                 bump_vec_write(1);
             }
             let hi = end - (last << 6);
             target_words[mid_len] ^= chunk_mask(0, hi);
+            bump_index_read(1);
             bump_vec_write(1);
         }
 
@@ -255,8 +261,6 @@ mod tests {
         }
     }
 
-    // Баг #4: ones() не маскирует лишние биты последнего чанка.
-    // count_ones() для ones(100) должен быть 100, не 128.
     #[test]
     fn ones_count_equals_n() {
         for n in [1, 63, 64, 65, 100, 127, 128] {
@@ -265,7 +269,6 @@ mod tests {
         }
     }
 
-    // Баг #5: get() не должна возвращать Some за пределами n.
     #[test]
     fn get_out_of_bounds_returns_none() {
         let bv = BitVec::zeros(10);
@@ -308,7 +311,6 @@ mod tests {
 
     // ── flip ──────────────────────────────────────────────────────────────────
 
-    // Баг #1: 1u64 << i & 63 → (1u64 << i) & 63 из-за приоритета операторов.
     #[test]
     fn flip_toggles_correctly_across_word_boundary() {
         let mut bv = BitVec::zeros(128);
@@ -320,7 +322,6 @@ mod tests {
         }
     }
 
-    // Баг #3: возвращаемое значение использует mask как сдвиг вместо (i & 63).
     #[test]
     fn flip_returns_new_value() {
         let mut bv = BitVec::zeros(128);
@@ -399,18 +400,19 @@ mod tests {
 
     #[test]
     fn set_counts_one_vec_write() {
+        let mut bv = BitVec::zeros(64);
         let ops = count_ops!({
-            let mut bv = BitVec::zeros(64);
             bv.set(0, true);
             bv.set(5, false);
         });
         assert_eq!(ops.vec_writes, 2);
+        assert_eq!(ops.index_reads, 2);
     }
 
     #[test]
     fn get_counts_one_index_read() {
+        let bv = BitVec::zeros(64);
         let ops = count_ops!({
-            let bv = BitVec::zeros(64);
             let _ = bv.get(0);
             let _ = bv.get(63);
         });
@@ -419,11 +421,12 @@ mod tests {
 
     #[test]
     fn flip_range_counts_touched_chunks() {
+        let mut bv = BitVec::zeros(192); // 3 чанка
         let ops = count_ops!({
-            let mut bv = BitVec::zeros(192); // 3 чанка
             bv.flip_range(0, 192);
         });
         assert_eq!(ops.vec_writes, 3);
+        assert_eq!(ops.index_reads, 3);
     }
 
     // ── chunk_mask ────────────────────────────────────────────────────────────

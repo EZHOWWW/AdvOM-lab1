@@ -87,10 +87,15 @@ else:
 
 
 # %% [per-epoch stats]
-# Разворачиваем ops.* из вложенных dict-ов, если нужно
+ALLOC_COLS = ["allocs", "deallocs", "reallocs", "bytes_allocated"]
+
 if "ops" in df.columns:
     ops_df = pd.json_normalize(df["ops"].tolist())
     df = pd.concat([df.drop(columns=["ops"]), ops_df], axis=1)
+
+if "alloc" in df.columns:
+    alloc_df = pd.json_normalize(df["alloc"].tolist())
+    df = pd.concat([df.drop(columns=["alloc"]), alloc_df], axis=1)
 
 epochs_arr = np.asarray(df["epochs"], dtype=float)
 elapsed_arr = np.asarray(df["elapsed_s"], dtype=float)
@@ -98,9 +103,14 @@ elapsed_arr = np.asarray(df["elapsed_s"], dtype=float)
 df["time_per_epoch"] = elapsed_arr / epochs_arr
 for col in OPS_COLS:
     df[f"{col}_per_epoch"] = np.asarray(df[col], dtype=float) / epochs_arr
+for col in ALLOC_COLS:
+    df[f"{col}_per_epoch"] = np.asarray(df[col], dtype=float) / epochs_arr
 
-# Финальный фильтр: убираем строки с inf/nan (на случай очень коротких прогонов)
-stat_cols = ["time_per_epoch"] + [f"{c}_per_epoch" for c in OPS_COLS]
+stat_cols = (
+    ["time_per_epoch"]
+    + [f"{c}_per_epoch" for c in OPS_COLS]
+    + [f"{c}_per_epoch" for c in ALLOC_COLS]
+)
 df = df.replace([np.inf, -np.inf], np.nan)
 df = df[df[stat_cols].notna().all(axis=1)].copy()
 print(f"Строк после очистки: {len(df)}")
