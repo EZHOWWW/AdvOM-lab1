@@ -85,6 +85,10 @@ pub struct Cli {
     /// Тихий режим: не печатать сводку в stdout.
     #[arg(long, default_value_t = false)]
     pub quiet: bool,
+
+    /// Машинно-читаемый JSON-вывод для Python-экспериментов (вместо форматированной сводки).
+    #[arg(long, default_value_t = false)]
+    pub stats_json: bool,
 }
 
 impl Cli {

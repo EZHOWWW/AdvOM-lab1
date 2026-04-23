@@ -8,6 +8,7 @@ use advom_lab1::ga::{Engine, GaConfig, StopReason};
 use advom_lab1::logger::JsonlLogger;
 use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
+use serde_json::json;
 
 fn main() {
     let cli = Cli::parse();
@@ -51,13 +52,39 @@ fn main() {
         l.flush().expect("ошибка flush");
     }
 
-    if !cli.quiet {
-        let ops = ops_snapshot();
-        let alloc = alloc_snapshot();
-        let (reason, epochs) = match stop {
-            StopReason::ThresholdReached(e) => ("threshold", e),
-            StopReason::MaxEpochsReached => ("max_epochs", engine.cfg().max_epochs),
-        };
+    let ops = ops_snapshot();
+    let alloc = alloc_snapshot();
+    let (reason, epochs) = match stop {
+        StopReason::ThresholdReached(e) => ("threshold", e),
+        StopReason::MaxEpochsReached => ("max_epochs", engine.cfg().max_epochs),
+    };
+
+    if cli.stats_json {
+        println!(
+            "{}",
+            json!({
+                "stop": reason,
+                "epochs": epochs,
+                "best": engine.pop().best(),
+                "elapsed_s": elapsed.as_secs_f64(),
+                "ops": {
+                    "vec_writes":   ops.vec_writes,
+                    "int_light":    ops.int_light,
+                    "int_heavy":    ops.int_heavy,
+                    "float_light":  ops.float_light,
+                    "float_heavy":  ops.float_heavy,
+                    "index_reads":  ops.index_reads,
+                    "dyn_vec_ops":  ops.dyn_vec_ops,
+                },
+                "alloc": {
+                    "allocs":           alloc.allocs,
+                    "deallocs":         alloc.deallocs,
+                    "reallocs":         alloc.reallocs,
+                    "bytes_allocated":  alloc.bytes_allocated,
+                }
+            })
+        );
+    } else if !cli.quiet {
         println!("── Результат ──────────────────────────────");
         println!("  stop        : {}", reason);
         println!("  epochs      : {}", epochs);
